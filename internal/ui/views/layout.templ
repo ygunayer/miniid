@@ -1,0 +1,64 @@
+package views
+
+import (
+	"github.com/selgesel/miniid/internal/ui/assets"
+	"github.com/selgesel/miniid/internal/ui/components/alert"
+	"github.com/selgesel/miniid/internal/ui/components/card"
+)
+
+// realmLayout frames every page: one card, branded per realm. The body
+// carries class "realm" and the card class "realm-card" so custom CSS can
+// target them.
+templ realmLayout(p Page) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ pageTitle(p) }</title>
+			<link rel="stylesheet" href={ assets.CSSPath }/>
+			if p.Realm != nil {
+				@realmCSS(p.Realm.CustomCSS)
+			}
+		</head>
+		<body class="realm min-h-svh bg-muted/40 flex items-start sm:items-center justify-center p-4">
+			<main class="w-full max-w-sm my-[8vh] sm:my-0">
+				@card.Card(card.Props{Class: "realm-card"}) {
+					@card.Header(card.HeaderProps{Class: "realm-head text-center justify-items-center"}) {
+						if p.Realm != nil && p.Realm.LogoURL != "" {
+							<img class="logo max-h-14 max-w-[200px] mb-2" src={ p.Realm.LogoURL } alt=""/>
+						}
+						@card.Title(card.TitleProps{Class: "text-xl"}) {
+							if p.Realm != nil {
+								{ p.Realm.Title() }
+							} else {
+								miniid
+							}
+						}
+					}
+					@card.Content(card.ContentProps{Class: "flex flex-col gap-4"}) {
+						@notices(p)
+						{ children... }
+					}
+				}
+			</main>
+		</body>
+	</html>
+}
+
+templ notices(p Page) {
+	if p.Notice != "" {
+		@alert.Alert(alert.Props{Class: "notice"}) {
+			@alert.Description() {
+				{ p.Notice }
+			}
+		}
+	}
+	if p.Error != "" {
+		@alert.Alert(alert.Props{Variant: alert.VariantDestructive, Class: "error"}) {
+			@alert.Description() {
+				{ p.Error }
+			}
+		}
+	}
+}

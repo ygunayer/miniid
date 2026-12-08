@@ -1,0 +1,446 @@
+package views
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/selgesel/miniid/internal/store"
+	"github.com/selgesel/miniid/internal/ui/assets"
+	"github.com/selgesel/miniid/internal/ui/components/button"
+	"github.com/selgesel/miniid/internal/ui/components/card"
+)
+
+// adminLayout frames the admin pages: a header with the realm, the section
+// menu and the signed-in administrator, and a wider column than the login
+// pages. The realm's custom CSS and logo are left out, so a broken
+// stylesheet cannot lock administrators out of fixing it.
+templ adminLayout(p Page, section string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ pageTitle(p) }</title>
+			<link rel="stylesheet" href={ assets.CSSPath }/>
+			<script src={ assets.AdminJSPath } defer></script>
+		</head>
+		<body class="admin min-h-svh bg-muted/40">
+			<header class="border-b bg-background">
+				<div class="mx-auto max-w-4xl px-4 py-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+					<a class="font-semibold" href={ templ.SafeURL(adminURL(p.Realm, "")) }>{ p.Realm.Title() } admin</a>
+					<nav class="flex gap-1 text-sm">
+						@navLink(p, section, "users", "Users")
+						@navLink(p, section, "clients", "Clients")
+						@navLink(p, section, "settings", "Settings")
+					</nav>
+					<div class="ml-auto flex items-center gap-3 text-sm text-muted-foreground">
+						if p.Admin != nil {
+							<a href={ templ.SafeURL(realmURL(p.Realm, "/account")) }>{ p.Admin.Username }</a>
+						}
+						<form method="post" action={ templ.SafeURL(realmURL(p.Realm, "/logout")) }>
+							@csrf(p.CSRF)
+							@button.Button(button.Props{Type: button.TypeSubmit, Variant: button.VariantOutline, Size: button.SizeSm}) {
+								Sign out
+							}
+						</form>
+					</div>
+				</div>
+			</header>
+			<main class="mx-auto max-w-4xl p-4 flex flex-col gap-4">
+				<h1 class="text-xl font-semibold">{ p.Title }</h1>
+				@notices(p)
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+templ navLink(p Page, current, section, label string) {
+	if current == section {
+		<a class="rounded-md px-2 py-1 bg-muted font-medium" aria-current="page" href={ templ.SafeURL(adminURL(p.Realm, "/"+section)) }>{ label }</a>
+	} else {
+		<a class="rounded-md px-2 py-1 hover:bg-muted" href={ templ.SafeURL(adminURL(p.Realm, "/"+section)) }>{ label }</a>
+	}
+}
+
+// section is a card holding one form or list.
+templ section(title string) {
+	@card.Card() {
+		if title != "" {
+			@card.Header() {
+				@card.Title() {
+					{ title }
+				}
+			}
+		}
+		@card.Content(card.ContentProps{Class: "flex flex-col gap-4"}) {
+			{ children... }
+		}
+	}
+}
+
+templ checkbox(id, name, label string, checked, disabled bool) {
+	<label class="flex items-center gap-2 text-sm" for={ id }>
+		<input class={ checkboxClass } type="checkbox" id={ id } name={ name } value="1" checked?={ checked } disabled?={ disabled }/>
+		{ label }
+	</label>
+}
+
+templ textarea(id, label, name, value, hint string) {
+	<div class="flex flex-col gap-2">
+		<label class="text-sm font-medium" for={ id }>{ label }</label>
+		<textarea class={ textareaClass } id={ id } name={ name } spellcheck="false">{ value }</textarea>
+		if hint != "" {
+			<p class="text-xs text-muted-foreground">{ hint }</p>
+		}
+	</div>
+}
+
+templ hint(text string) {
+	<p class="text-xs text-muted-foreground">{ text }</p>
+}
+
+// postButton is a one-button form for an action on the current object.
+templ postButton(p Page, action, label string, variant button.Variant) {
+	<form method="post" action={ templ.SafeURL(action) }>
+		@csrf(p.CSRF)
+		@button.Button(button.Props{Type: button.TypeSubmit, Variant: variant}) {
+			{ label }
+		}
+	</form>
+}
+
+// ---- users ----
+
+templ AdminUserList(p Page, d AdminUsers) {
+	@adminLayout(p, "users") {
+		<div>
+			@button.Button(button.Props{Href: adminURL(p.Realm, "/users?new")}) {
+				New user
+			}
+		</div>
+		@section("") {
+			if len(d.Users) == 0 {
+				<p class="text-sm text-muted-foreground">No users yet.</p>
+			} else {
+				<table class="w-full text-sm">
+					<thead class="text-left text-muted-foreground">
+						<tr><th class="py-1 font-medium">Username</th><th class="py-1 font-medium">Email</th><th class="py-1 font-medium">Groups</th><th class="py-1 font-medium"></th></tr>
+					</thead>
+					<tbody>
+						for _, u := range d.Users {
+							<tr class="border-t">
+								<td class="py-2"><a class="font-medium underline-offset-4 hover:underline" href={ templ.SafeURL(UserPath(p.Realm, u)) }>{ u.Username }</a></td>
+								<td class="py-2">
+									{ u.Email }
+									if u.Email != "" && !u.EmailVerified {
+										<span class="text-muted-foreground">(unverified)</span>
+									}
+								</td>
+								<td class="py-2">{ strings.Join(u.Groups, ", ") }</td>
+								<td class="py-2 text-right text-muted-foreground">
+									if u.IsAdmin {
+										admin
+									}
+									if u.Disabled {
+										disabled
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	}
+}
+
+templ AdminUser(p Page, f UserForm) {
+	@adminLayout(p, "users") {
+		{{ u := f.User }}
+		{{ action := adminURL(p.Realm, "/users") }}
+		if !f.New {
+			{{ action = UserPath(p.Realm, u) }}
+		}
+		@section("Profile") {
+			<form method="post" action={ templ.SafeURL(action) } class="flex flex-col gap-4">
+				@csrf(p.CSRF)
+				@textField(textInput{ID: "username", Label: "Username", Name: "username", Value: u.Username, Required: true,
+					Attrs: templ.Attributes{"autocomplete": "off", "autocapitalize": "none", "spellcheck": "false"}})
+				@textField(textInput{ID: "email", Label: "Email", Name: "email", Value: u.Email, Type: "email",
+					Attrs: templ.Attributes{"autocomplete": "off"}})
+				@checkbox("email_verified", "email_verified", "Email address is verified", u.EmailVerified, false)
+				<div class="grid sm:grid-cols-2 gap-4">
+					@textField(textInput{ID: "first_name", Label: "First name", Name: "first_name", Value: u.FirstName})
+					@textField(textInput{ID: "last_name", Label: "Last name", Name: "last_name", Value: u.LastName})
+				</div>
+				@textField(textInput{ID: "groups", Label: "Groups", Name: "groups", Value: strings.Join(u.Groups, ", ")})
+				@hint("Comma-separated. Apps receive them in the groups claim or attribute.")
+				if f.New {
+					@textField(textInput{ID: "password", Label: "Password", Name: "password", Type: "password", Required: true,
+						Attrs: templ.Attributes{"autocomplete": "new-password", "minlength": "8"}})
+				}
+				@checkbox("is_admin", "is_admin", "Administrator of this realm", u.IsAdmin, f.Self)
+				@checkbox("disabled", "disabled", "Disabled (cannot sign in)", u.Disabled, f.Self)
+				if f.Self {
+					@hint("You cannot remove your own administrator access or disable yourself.")
+				}
+				<div>
+					if f.New {
+						@button.Button(button.Props{Type: button.TypeSubmit}) {
+							Create user
+						}
+					} else {
+						@button.Button(button.Props{Type: button.TypeSubmit}) {
+							Save
+						}
+					}
+				</div>
+			</form>
+		}
+		if !f.New {
+			@section("Set password") {
+				<form method="post" action={ templ.SafeURL(UserPath(p.Realm, u) + "/password") } class="flex flex-col gap-4">
+					@csrf(p.CSRF)
+					@textField(textInput{ID: "new_password", Label: "New password", Name: "password", Type: "password", Required: true,
+						Attrs: templ.Attributes{"autocomplete": "new-password", "minlength": "8"}})
+					@hint("This also signs the user out everywhere.")
+					<div>
+						@button.Button(button.Props{Type: button.TypeSubmit, Variant: button.VariantSecondary}) {
+							Set password
+						}
+					</div>
+				</form>
+			}
+			@section("Sessions") {
+				@hint("End the user's sessions and revoke their refresh tokens. Apps keep access tokens until they expire.")
+				<div>
+					@postButton(p, UserPath(p.Realm, u)+"/logout", "Sign out everywhere", button.VariantSecondary)
+				</div>
+			}
+			if !f.Self {
+				@section("Delete user") {
+					@hint("The user, their sessions and tokens are removed. This cannot be undone.")
+					<div>
+						@postButton(p, UserPath(p.Realm, u)+"/delete", "Delete "+u.Username, button.VariantDestructive)
+					</div>
+				}
+			}
+		}
+	}
+}
+
+// ---- clients ----
+
+templ AdminClientList(p Page, d AdminClients) {
+	@adminLayout(p, "clients") {
+		<div>
+			@button.Button(button.Props{Href: adminURL(p.Realm, "/clients?new")}) {
+				New client
+			}
+		</div>
+		@section("") {
+			if len(d.Clients) == 0 {
+				<p class="text-sm text-muted-foreground">No clients yet.</p>
+			} else {
+				<table class="w-full text-sm">
+					<thead class="text-left text-muted-foreground">
+						<tr><th class="py-1 font-medium">Client ID</th><th class="py-1 font-medium">Display name</th><th class="py-1 font-medium">Protocol</th></tr>
+					</thead>
+					<tbody>
+						for _, c := range d.Clients {
+							<tr class="border-t">
+								<td class="py-2 break-all"><a class="font-medium underline-offset-4 hover:underline" href={ templ.SafeURL(ClientPath(p.Realm, c)) }>{ c.ClientID }</a></td>
+								<td class="py-2">{ c.Name }</td>
+								<td class="py-2">
+									if c.Protocol == store.ProtocolSAML {
+										SAML
+									} else if c.Public() {
+										OIDC, public
+									} else {
+										OIDC, confidential
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		}
+	}
+}
+
+templ AdminClient(p Page, f ClientForm) {
+	@adminLayout(p, "clients") {
+		{{ c := f.Client }}
+		if f.Secret != "" {
+			@section("Client secret") {
+				<p class="text-sm">Copy the secret now: it is shown only this once.</p>
+				<code class="block rounded-md bg-muted p-3 font-mono text-sm break-all select-all">{ f.Secret }</code>
+			}
+		}
+		{{ action := adminURL(p.Realm, "/clients") }}
+		if !f.New {
+			{{ action = ClientPath(p.Realm, c) }}
+		}
+		@section("Settings") {
+			{{ saml := c.Protocol == store.ProtocolSAML }}
+			<form method="post" action={ templ.SafeURL(action) } class="flex flex-col gap-4" data-client-form>
+				@csrf(p.CSRF)
+				if f.New {
+					<div class="flex flex-col gap-2">
+						<label class="text-sm font-medium" for="protocol">Protocol</label>
+						<select class={ controlClass } id="protocol" name="protocol">
+							<option value="oidc" selected?={ !saml }>OpenID Connect</option>
+							<option value="saml" selected?={ saml }>SAML 2.0</option>
+						</select>
+					</div>
+				} else {
+					<p class="text-sm">
+						<span class="text-muted-foreground">
+							if saml {
+								Entity ID
+							} else {
+								Client ID
+							}
+						</span>
+						<code class="ml-2 break-all">{ c.ClientID }</code>
+						<span class="ml-2 text-muted-foreground">
+							if saml {
+								(SAML)
+							} else if c.Public() {
+								(OpenID Connect, public)
+							} else {
+								(OpenID Connect, confidential)
+							}
+						</span>
+					</p>
+				}
+				@textField(textInput{ID: "name", Label: "Display name", Name: "name", Value: c.Name, Required: true,
+					Attrs: templ.Attributes{"autocomplete": "off"}})
+				if f.New {
+					<div class="flex flex-col gap-2">
+						<label class="text-sm font-medium" for="client_id">
+							<span data-protocol="oidc" hidden?={ saml }>Client ID</span>
+							<span data-protocol="saml" hidden?={ !saml }>Entity ID</span>
+						</label>
+						<div class="flex gap-2">
+							<input class={ controlClass } id="client_id" name="client_id" value={ c.ClientID } autocomplete="off" spellcheck="false" autocapitalize="none"/>
+							<span data-protocol="oidc" hidden?={ saml }>
+								@button.Button(button.Props{Type: button.TypeButton, Variant: button.VariantOutline, Attributes: templ.Attributes{"data-generate-client-id": true}}) {
+									Generate
+								}
+							</span>
+						</div>
+						<p class="text-xs text-muted-foreground" data-protocol="oidc" hidden?={ saml }>What the app calls the client ID. Made from the display name; Generate makes a new one.</p>
+						<p class="text-xs text-muted-foreground" data-protocol="saml" hidden?={ !saml }>The service provider's entity ID, usually its metadata URL.</p>
+					</div>
+				}
+				<div class="flex flex-col gap-2">
+					<label class="text-sm font-medium" for="redirect_uris">
+						<span data-protocol="oidc" hidden?={ saml }>Redirect URIs</span>
+						<span data-protocol="saml" hidden?={ !saml }>ACS URLs</span>
+					</label>
+					<textarea class={ textareaClass } id="redirect_uris" name="redirect_uris" spellcheck="false" required?={ !saml }>{ lines(c.RedirectURIs) }</textarea>
+					<p class="text-xs text-muted-foreground" data-protocol="oidc" hidden?={ saml }>The app's callback URL, from its documentation. One per line, matched exactly.</p>
+					<p class="text-xs text-muted-foreground" data-protocol="saml" hidden?={ !saml }>One per line. May be left empty when the SP metadata below lists them.</p>
+				</div>
+				if f.New || !saml {
+					<div class="flex flex-col gap-4" data-protocol="oidc" hidden?={ saml }>
+						@textarea("post_logout_redirect_uris", "Post-logout redirect URIs (optional)", "post_logout_redirect_uris", lines(c.PostLogoutRedirectURIs),
+							"Where the app may send users after signing out. One per line.")
+						if f.New {
+							@checkbox("public", "public", "Public client: no secret, must use PKCE. For apps that run in the browser or on phones.", f.Public, false)
+						}
+					</div>
+				}
+				if f.New || saml {
+					<fieldset class="flex flex-col gap-4" data-protocol="saml" hidden?={ !saml } disabled?={ !saml }>
+						@textarea("saml_metadata", "SP metadata XML (optional)", "saml_metadata", c.SAMLMetadata, "Supplies the ACS URLs and the SP's signing certificate.")
+						<div class="flex flex-col gap-2">
+							<label class="text-sm font-medium" for="saml_nameid">NameID</label>
+							<select class={ controlClass } id="saml_nameid" name="saml_nameid">
+								for _, m := range nameIDModes {
+									<option value={ m.Value } selected?={ c.SAMLNameID == m.Value || (c.SAMLNameID == "" && m.Value == store.NameIDEmail) }>{ m.Label }</option>
+								}
+							</select>
+						</div>
+						<div class="flex flex-col gap-2">
+							<span class="text-sm font-medium">Attributes released</span>
+							for _, a := range store.AllSAMLAttributes {
+								@checkbox("attr_"+a, "saml_attributes_"+a, a, f.New && c.SAMLAttributes == nil || slices.Contains(c.SAMLAttributes, a), false)
+							}
+						</div>
+					</fieldset>
+				}
+				<div>
+					if f.New {
+						@button.Button(button.Props{Type: button.TypeSubmit}) {
+							Create client
+						}
+					} else {
+						@button.Button(button.Props{Type: button.TypeSubmit}) {
+							Save
+						}
+					}
+				</div>
+			</form>
+		}
+		if !f.New {
+			if c.Protocol == store.ProtocolOIDC && !c.Public() {
+				@section("Secret") {
+					@hint("Make a new secret; the old one stops working at once.")
+					<div>
+						@postButton(p, ClientPath(p.Realm, c)+"/secret", "Rotate secret", button.VariantSecondary)
+					</div>
+				}
+			}
+			@section("Delete client") {
+				@hint("The app can no longer sign users in, and its tokens stop working. This cannot be undone.")
+				<div>
+					@postButton(p, ClientPath(p.Realm, c)+"/delete", "Delete client", button.VariantDestructive)
+				</div>
+			}
+		}
+	}
+}
+
+// ---- settings ----
+
+templ AdminSettings(p Page, f SettingsForm) {
+	@adminLayout(p, "settings") {
+		@section("Realm") {
+			<form method="post" action={ templ.SafeURL(adminURL(p.Realm, "/settings")) } class="flex flex-col gap-4">
+				@csrf(p.CSRF)
+				<p class="text-sm"><span class="text-muted-foreground">Name</span> <code class="ml-2">{ p.Realm.Name }</code></p>
+				@textField(textInput{ID: "display_name", Label: "Display name", Name: "display_name", Value: f.DisplayName})
+				<div class="flex flex-col gap-2">
+					<label class="text-sm font-medium" for="login_with">Sign in with</label>
+					<select class={ controlClass } id="login_with" name="login_with">
+						for _, m := range loginModes {
+							<option value={ m.Value } selected?={ f.LoginWith == m.Value }>{ m.Label }</option>
+						}
+					</select>
+				</div>
+				@textField(textInput{ID: "logo_url", Label: "Logo URL", Name: "logo_url", Value: f.LogoURL, Type: "url"})
+				@textarea("custom_css", "Custom CSS for the login pages", "custom_css", f.CustomCSS, "Not applied to these admin pages.")
+				<div class="grid sm:grid-cols-3 gap-4">
+					@textField(textInput{ID: "access_ttl", Label: "Access token lifetime (s)", Name: "access_token_ttl", Value: itoa(f.AccessTTL), Type: "number", Required: true})
+					@textField(textInput{ID: "refresh_ttl", Label: "Refresh token lifetime (s)", Name: "refresh_token_ttl", Value: itoa(f.RefreshTTL), Type: "number", Required: true})
+					@textField(textInput{ID: "session_ttl", Label: "Session lifetime (s)", Name: "session_ttl", Value: itoa(f.SessionTTL), Type: "number", Required: true})
+				</div>
+				<div>
+					@button.Button(button.Props{Type: button.TypeSubmit}) {
+						Save
+					}
+				</div>
+			</form>
+		}
+		@section("Signing key") {
+			@hint("Make a new key for signing tokens and SAML responses. The previous key stays published, so tokens it signed keep working until they expire.")
+			<div>
+				@postButton(p, adminURL(p.Realm, "/settings/rotate-key"), "Rotate signing key", button.VariantSecondary)
+			</div>
+		}
+	}
+}

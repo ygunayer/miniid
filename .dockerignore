@@ -1,0 +1,17 @@
+.git
+.env
+*.db
+*.db-wal
+*.db-shm
+miniid
+miniid.exe
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+
+# Build outputs are regenerated inside the image.
+bin/
+**/*_templ.go
+internal/ui/assets/css/output.css

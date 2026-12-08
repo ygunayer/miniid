@@ -1,0 +1,34 @@
+package views
+
+import (
+	"github.com/selgesel/miniid/internal/ui/components/button"
+	"github.com/selgesel/miniid/internal/ui/components/field"
+	"github.com/selgesel/miniid/internal/ui/components/input"
+)
+
+templ csrf(token string) {
+	<input type="hidden" name="csrf" value={ token }/>
+}
+
+// textInput is a labelled input. Attrs carries extra input attributes
+// (autocomplete, minlength, ...).
+type textInput struct {
+	ID, Label, Name, Value, Type string
+	Required                     bool
+	Attrs                        templ.Attributes
+}
+
+templ textField(t textInput) {
+	@field.Field() {
+		@field.Label(field.LabelProps{For: t.ID}) {
+			{ t.Label }
+		}
+		@input.Input(input.Props{ID: t.ID, Name: t.Name, Value: t.Value, Type: t.Type, Required: t.Required, Attributes: t.Attrs})
+	}
+}
+
+templ submit(label string) {
+	@button.Button(button.Props{Type: button.TypeSubmit, Class: "w-full"}) {
+		{ label }
+	}
+}

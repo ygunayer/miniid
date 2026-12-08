@@ -1,0 +1,97 @@
+package views
+
+import (
+	"github.com/selgesel/miniid/internal/store"
+	"github.com/selgesel/miniid/internal/ui/components/button"
+)
+
+templ Login(p Page, f LoginForm) {
+	@realmLayout(p) {
+		<form method="post" action={ templ.SafeURL(realmURL(p.Realm, "/login")) } class="flex flex-col gap-4">
+			@csrf(p.CSRF)
+			<input type="hidden" name="return_to" value={ f.ReturnTo }/>
+			{{ typ := "text" }}
+			if p.Realm.LoginWith == "email" {
+				{{ typ = "email" }}
+			}
+			@textField(textInput{ID: "username", Label: p.Realm.LoginLabel(), Name: "username", Value: f.Username, Type: typ, Required: true,
+				Attrs: templ.Attributes{"autocomplete": "username", "autocapitalize": "none", "spellcheck": "false", "autofocus": f.Username == ""}})
+			@textField(textInput{ID: "password", Label: "Password", Name: "password", Type: "password", Required: true,
+				Attrs: templ.Attributes{"autocomplete": "current-password", "autofocus": f.Username != ""}})
+			@button.Button(button.Props{Type: button.TypeSubmit, Class: "w-full"}) {
+				Sign in
+			}
+		</form>
+	}
+}
+
+templ Account(p Page, u *store.User) {
+	@realmLayout(p) {
+		<p class="text-sm">
+			Signed in as <strong>{ u.Username }</strong>
+			if u.Email != "" {
+				({ u.Email })
+			}
+			.
+		</p>
+		<form method="post" action={ templ.SafeURL(realmURL(p.Realm, "/account/password")) } class="flex flex-col gap-4">
+			<h2 class="font-medium">Change password</h2>
+			@csrf(p.CSRF)
+			@textField(textInput{ID: "current", Label: "Current password", Name: "current", Type: "password", Required: true,
+				Attrs: templ.Attributes{"autocomplete": "current-password"}})
+			@textField(textInput{ID: "new", Label: "New password", Name: "new", Type: "password", Required: true,
+				Attrs: templ.Attributes{"autocomplete": "new-password", "minlength": "8"}})
+			@textField(textInput{ID: "confirm", Label: "Confirm new password", Name: "confirm", Type: "password", Required: true,
+				Attrs: templ.Attributes{"autocomplete": "new-password", "minlength": "8"}})
+			@submit("Change password")
+		</form>
+		if u.IsAdmin {
+			@button.Button(button.Props{Href: AdminURL(p.Realm, "/users"), Variant: button.VariantSecondary, Class: "w-full"}) {
+				Manage this realm
+			}
+		}
+		<form method="post" action={ templ.SafeURL(realmURL(p.Realm, "/logout")) }>
+			@csrf(p.CSRF)
+			@button.Button(button.Props{Type: button.TypeSubmit, Variant: button.VariantOutline, Class: "w-full"}) {
+				Sign out
+			}
+		</form>
+	}
+}
+
+templ Logout(p Page, v LogoutView) {
+	@realmLayout(p) {
+		<p class="text-sm">
+			Sign out <strong>{ v.User.Username }</strong>
+			if v.Client != nil {
+				from { v.Client.DisplayName() } and
+			}
+			from all applications using this sign-in?
+		</p>
+		<form method="post" action={ templ.SafeURL(realmURL(p.Realm, "/logout")) }>
+			@csrf(p.CSRF)
+			for _, k := range sortedKeys(v.Params) {
+				if k != "csrf" {
+					for _, val := range v.Params[k] {
+						<input type="hidden" name={ k } value={ val }/>
+					}
+				}
+			}
+			@button.Button(button.Props{Type: button.TypeSubmit, Class: "w-full"}) {
+				Sign out
+			}
+		</form>
+	}
+}
+
+templ LoggedOut(p Page) {
+	@realmLayout(p) {
+		<p class="text-sm">You have been signed out.</p>
+	}
+}
+
+templ Error(p Page) {
+	@realmLayout(p) {
+		<p class="text-sm text-muted-foreground">If this keeps happening, contact the administrator of this site.</p>
+	}
+}

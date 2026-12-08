@@ -1,0 +1,12 @@
+/miniid
+/miniid.exe
+*.db
+*.db-wal
+*.db-shm
+.env
+/secrets/
+
+# Build outputs (go generate ./...)
+/bin/
+*_templ.go
+/internal/ui/assets/css/output.css

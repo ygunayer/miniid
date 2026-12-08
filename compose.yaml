@@ -1,0 +1,64 @@
+# Example deployment.
+#
+# 1. Put a .env next to this file with the non-secret settings (see
+#    .env.example): at least MINIID_PUBLIC_URL.
+# 2. Put the two secrets in ./secrets (one value per file). The directory
+#    keeps other host users out; the files must be readable by the
+#    container's non-root user (uid 65532), as compose bind-mounts them as is:
+#
+#      docker compose build
+#      mkdir -m 700 secrets
+#      docker run --rm miniid:local generate api-key > secrets/management_api_key
+#      docker run --rm miniid:local generate encryption-key > secrets/encryption_key
+#      chmod 644 secrets/*
+#
+#    Keep a backup of encryption_key: without it the database's signing keys
+#    cannot be decrypted.
+# 3. docker compose up -d
+#    docker compose exec miniid miniid realm create homelab
+#
+# miniid is published on 127.0.0.1:8080 for a reverse proxy on the same host
+# that terminates HTTPS for MINIID_PUBLIC_URL. The management API stays inside
+# the container; use `docker compose exec` to run CLI commands.
+
+services:
+  miniid:
+    build: .
+    image: miniid:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Fixed for the container layout; these override values in .env.
+      MINIID_HTTP_HOST: 0.0.0.0
+      MINIID_HTTP_PORT: "8080"
+      MINIID_DB_PATH: /data/miniid.db
+      # Secrets come from files, so they do not show up in `docker inspect`.
+      MINIID_MANAGEMENT_API_KEY_FILE: /run/secrets/management_api_key
+      MINIID_ENCRYPTION_KEY_FILE: /run/secrets/encryption_key
+    secrets:
+      - management_api_key
+      - encryption_key
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - miniid-data:/data
+    # Lock the container down: nothing but /data is writable, no Linux
+    # capabilities, and no privilege gain through setuid binaries.
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 1g
+
+secrets:
+  management_api_key:
+    file: ./secrets/management_api_key
+  encryption_key:
+    file: ./secrets/encryption_key
+
+volumes:
+  miniid-data:
