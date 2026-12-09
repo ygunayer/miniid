@@ -1,12 +1,14 @@
 # Getting started
 
-This guide takes you from the source code to a running miniid with one realm, an administrator, and a sign-in page you can open in the browser. It takes about five minutes.
+This guide takes you from nothing to a running miniid with one realm, an administrator, and a sign-in page you can open in the browser. It takes about five minutes.
 
 To run miniid in Docker instead, read [Running with Docker](docker.md); the realm and administrator steps below are the same.
 
-## 1. Build
+## 1. Get the binary
 
-miniid needs only Go (the version in `go.mod`). The same commands work on Linux, macOS and Windows:
+**Download** the archive for your system from the [releases page](https://github.com/ygunayer/miniid/releases) (Linux, macOS and Windows; amd64 and arm64), check it against the release's `miniid_<version>_checksums.txt`, and unpack it. It contains `miniid` (`miniid.exe` on Windows), the README and `.env.example`. Then skip to [step 2](#2-configure).
+
+**Or build it** from source. miniid needs only Go (the version in `go.mod`). The same commands work on Linux, macOS and Windows:
 
 ```sh
 git clone https://github.com/ygunayer/miniid.git

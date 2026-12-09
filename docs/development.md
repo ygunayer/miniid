@@ -47,10 +47,44 @@ go tool templ generate --watch --watch-pattern="(.+\.go$)|(.+\.templ$)|(.+output
 ```sh
 go test ./...
 go vet ./...
-go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 ```
 
 The tests drive complete OIDC flows (code with PKCE, refresh, userinfo, logout) and SAML flows against an in-process server, validating SAML responses with crewjam/saml's service provider. Separate `*security*_test.go` files pin down security properties, such as CSRF checks, cookie flags, rate limits and CSP nonces, so regressions fail loudly.
+
+## Continuous integration
+
+[.github/workflows/ci.yml](../.github/workflows/ci.yml) runs on every push to `main` and every pull request: `go generate`, a `gofmt` check, `go vet`, the tests, govulncheck, and a Docker build for `linux/amd64` and `linux/arm64`. It publishes nothing.
+
+The workflows' actions are pinned to commit SHAs, with the version in a comment, like the Dockerfile's base images.
+
+## Releasing
+
+The version lives in one place: `Version` in [internal/version/version.go](../internal/version/version.go). `miniid version` prints it, and `miniid serve` logs it at startup.
+
+To release:
+
+1. Set `Version` to the new version, for example `0.0.2`, and commit it to `main`.
+2. Tag that commit and push the tag:
+
+   ```sh
+   git tag v0.0.2
+   git push origin v0.0.2
+   ```
+
+[.github/workflows/release.yml](../.github/workflows/release.yml) then:
+
+1. Refuses to continue if the tag is not `v` + `Version`, and runs the tests again.
+2. Builds binaries for Linux, macOS and Windows on amd64 and arm64, packaged as `miniid_<version>_<os>_<arch>.tar.gz` (`.zip` for Windows), each with the README and `.env.example`, plus a SHA-256 checksums file.
+3. Builds and pushes the Docker image for `linux/amd64` and `linux/arm64` to [`ygunayer/miniid`](https://hub.docker.com/r/ygunayer/miniid) on Docker Hub, tagged `<version>`, `<major>.<minor>` and `latest`, with provenance and an SBOM attached.
+4. Creates the GitHub Release with the binaries and generated release notes.
+
+A version with a suffix, such as `0.1.0-rc.1`, becomes a pre-release: its image gets only its own tag, not `latest` or `<major>.<minor>`, and the GitHub Release is marked as a pre-release.
+
+The Docker Hub push needs two repository secrets (**Settings → Secrets and variables → Actions**):
+
+- `DOCKERHUB_USERNAME`: the Docker Hub user.
+- `DOCKERHUB_TOKEN`: a Docker Hub personal access token with **Read & Write** access, made under **Account settings → Personal access tokens**.
 
 ## Documentation
 

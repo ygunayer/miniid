@@ -13,6 +13,12 @@ miniid is a minimal identity provider for pet projects and home labs: single sig
 |---|---|
 | ![The sign-in page](docs/images/login.png) | ![The clients list in the admin pages](docs/images/admin-clients.png) |
 
+## Install
+
+- **Docker**: `docker pull ygunayer/miniid` (linux/amd64 and linux/arm64); see [Running with Docker](docs/docker.md).
+- **Binaries** for Linux, macOS and Windows are on the [releases page](https://github.com/ygunayer/miniid/releases).
+- **From source**, with Go, as below.
+
 ## Quick start
 
 With Go installed:
@@ -60,6 +66,7 @@ Besides `serve`, the binary is the tool for managing realms, clients and users. 
 ```
 miniid serve
 miniid healthcheck
+miniid version
 miniid generate api-key | encryption-key | env | secret [--bytes N] | password [--length N]
 miniid realm   create NAME [--display-name TEXT] [--login-with MODE] | list | delete NAME
                update NAME [--display-name TEXT] [--login-with username|email|username_or_email]

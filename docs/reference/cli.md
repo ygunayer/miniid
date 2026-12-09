@@ -2,13 +2,14 @@
 
 The `miniid` binary is both the server and its command-line tool.
 
-- `miniid serve` runs the server; `miniid generate` makes secrets offline; `miniid healthcheck` checks a running server.
+- `miniid serve` runs the server; `miniid generate` makes secrets offline; `miniid healthcheck` checks a running server; `miniid version` prints the version.
 - Every other command is a client of the [management API](management-api.md) on `127.0.0.1:$MINIID_MANAGEMENT_PORT`. The server must be running, and the CLI finds its port and API key in the same environment or `.env` (see [Configuration](configuration.md)). The CLI never opens the database itself.
 - In Docker, run commands inside the server's container: `docker compose exec miniid miniid ...` (see [Running with Docker](../docker.md)).
 
 ```
 miniid serve
 miniid healthcheck
+miniid version
 miniid generate api-key | encryption-key | env | secret [--bytes N] | password [--length N]
 miniid realm   create NAME [--display-name TEXT] [--login-with MODE] | list | delete NAME
                update NAME [--display-name TEXT] [--login-with username|email|username_or_email]
@@ -42,6 +43,7 @@ Conventions:
 |---|---|
 | `miniid serve` | Run the server until interrupted (Ctrl+C or SIGTERM), then shut down gracefully |
 | `miniid healthcheck` | Ask the running server's `/healthz`; exit 0 when healthy, 1 otherwise |
+| `miniid version` | Print the version, Go version and platform, such as `miniid 0.0.1 (go1.26.11, linux/amd64)` |
 
 ## generate
 

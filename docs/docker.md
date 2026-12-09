@@ -2,6 +2,24 @@
 
 The repository's [compose.yaml](../compose.yaml) builds miniid from the [Dockerfile](../Dockerfile) and runs it with the database in a named volume. The image is a static binary on distroless, running as a non-root user.
 
+## Published images
+
+Releases are published to Docker Hub as [`ygunayer/miniid`](https://hub.docker.com/r/ygunayer/miniid), for `linux/amd64` and `linux/arm64`:
+
+| Tag | Follows |
+|---|---|
+| `0.0.1` | That exact release |
+| `0.0` | The newest patch release of 0.0 |
+| `latest` | The newest release |
+
+To use a published image instead of building one, replace the `build: .` and `image: miniid:local` lines of `compose.yaml` with:
+
+```yaml
+    image: ygunayer/miniid:0.0.1
+```
+
+and use `ygunayer/miniid:0.0.1` in place of `miniid:local` in the commands below, skipping `docker compose build`. Pinning an exact version means upgrades happen when you change it; see [Upgrading](guides/operations.md#upgrading).
+
 ## Set up
 
 From the repository root:

@@ -23,6 +23,7 @@ import (
 	"github.com/selgesel/miniid/internal/config"
 	"github.com/selgesel/miniid/internal/server"
 	"github.com/selgesel/miniid/internal/store"
+	"github.com/selgesel/miniid/internal/version"
 )
 
 const usage = `miniid: a minimal OIDC and SAML identity provider
@@ -30,6 +31,7 @@ const usage = `miniid: a minimal OIDC and SAML identity provider
 Usage:
   miniid serve
   miniid healthcheck
+  miniid version
   miniid generate api-key | encryption-key | env | secret [--bytes N] | password [--length N]
   miniid realm   create NAME [--display-name TEXT] [--login-with MODE] | list | delete NAME
                  update NAME [--display-name TEXT] [--login-with username|email|username_or_email]
@@ -83,6 +85,8 @@ func main() {
 		err = cmdHealthcheck()
 	case "generate":
 		err = cmdGenerate(os.Args[2:])
+	case "version", "--version":
+		fmt.Println(version.String())
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
@@ -162,7 +166,7 @@ func cmdServe(args []string) error {
 		}
 		go func() { errc <- hs.Serve(ln) }()
 	}
-	log.Info("miniid listening", "http", servers[0].Addr, "public_url", cfg.PublicURL.String(), "db", cfg.DBPath)
+	log.Info("miniid listening", "version", version.Version, "http", servers[0].Addr, "public_url", cfg.PublicURL.String(), "db", cfg.DBPath)
 	log.Info("management API listening", "addr", servers[1].Addr)
 	if realms, err := st.ListRealms(ctx); err == nil {
 		names := make([]string, len(realms))

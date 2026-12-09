@@ -15,3 +15,5 @@ secrets/
 bin/
 **/*_templ.go
 internal/ui/assets/css/output.css
+.github/
+docs/
