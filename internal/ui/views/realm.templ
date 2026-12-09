@@ -28,11 +28,7 @@ templ Login(p Page, f LoginForm) {
 templ Account(p Page, u *store.User) {
 	@realmLayout(p) {
 		<p class="text-sm">
-			Signed in as <strong>{ u.Username }</strong>
-			if u.Email != "" {
-				({ u.Email })
-			}
-			.
+			Signed in as <strong>{ u.Username }</strong>{ signedInSuffix(u.Email) }
 		</p>
 		<form method="post" action={ templ.SafeURL(realmURL(p.Realm, "/account/password")) } class="flex flex-col gap-4">
 			<h2 class="font-medium">Change password</h2>

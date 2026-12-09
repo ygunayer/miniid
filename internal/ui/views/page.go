@@ -72,3 +72,12 @@ func realmCSS(css string) templ.Component {
 		return err
 	})
 }
+
+// signedInSuffix ends the account page's "Signed in as" line: the email in
+// parentheses when there is one, then the full stop.
+func signedInSuffix(email string) string {
+	if email == "" {
+		return "."
+	}
+	return " (" + email + ")."
+}
